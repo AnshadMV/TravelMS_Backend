@@ -1,0 +1,16 @@
+# Visual Studio
+.vs/
+bin/
+obj/
+
+# User-specific
+*.user
+*.suo
+
+# Build files
+*.dll
+*.exe
+
+# App settings (secrets)
+appsettings.Development.json
+appsettings.Production.json
