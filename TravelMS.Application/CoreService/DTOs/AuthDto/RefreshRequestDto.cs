@@ -10,5 +10,4 @@ namespace TravelMS.Application.CoreService.DTOs.AuthDto
     {
         public string RefreshToken { get; set; } = default!;
     }
-
 }

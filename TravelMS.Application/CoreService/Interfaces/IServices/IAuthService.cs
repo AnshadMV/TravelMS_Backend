@@ -11,8 +11,8 @@ namespace TravelMS.Application.CoreService.Interfaces.IServices
     public interface IAuthService
     {
         Task<GeneralResponseDto<AuthResponseDto>> LoginAsync(LoginRequestDto request);
-        Task<GeneralResponseDto<AuthResponseDto>> RefreshAsync(RefreshRequestDto request);
-        Task<GeneralResponseDto<string>> LogoutAsync(RefreshRequestDto request);
+        Task<GeneralResponseDto<AuthResponseDto>> RefreshAsync(string refreshToken);
+        Task<GeneralResponseDto<string>> LogoutAsync(string refreshToken);
         Task<GeneralResponseDto<MeResponseDto>> GetMeAsync(Guid userId, Guid? tenantId);
 
     }
