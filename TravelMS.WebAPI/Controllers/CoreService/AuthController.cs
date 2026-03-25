@@ -1,8 +1,9 @@
-﻿using TravelMS.Application.CoreService.DTOs.AuthDto;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using TravelMS.Application.CoreService.DTOs.AuthDto;
+using TravelMS.Application.CoreService.DTOs.GeneralDto.TravelMS.Application.CoreService.DTOs;
 using TravelMS.Application.CoreService.DTOs.TenantDto;
 using TravelMS.Application.CoreService.Interfaces.IServices;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
 
 namespace TravelMS.WebAPI.Controllers.CoreService
 {
@@ -19,23 +20,79 @@ namespace TravelMS.WebAPI.Controllers.CoreService
         public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
         {
             var response = await _service.LoginAsync(request);
-            return StatusCode(response.StatusCode, response);
+            if (response.StatusCode == 200 && response.Data != null)
+            {
+                SetTokenCookies(response.Data.AccessToken, response.Data.RefreshToken);
+                return Ok(new GeneralResponseDto<object>
+                {
+                    StatusCode = 200,
+                    Message = response.Message
+                });
+            }
+
+            return StatusCode(response.StatusCode, new GeneralResponseDto<object>
+            {
+                StatusCode = response.StatusCode,
+                Message = response.Message
+            });
         }
+       
+        
+        
         [HttpPost("refresh")]
         [AllowAnonymous]
-        public async Task<IActionResult> Refresh([FromBody] RefreshRequestDto request)
+        public async Task<IActionResult> Refresh()
         {
-            var response = await _service.RefreshAsync(request);
-            return StatusCode(response.StatusCode, response);
+            // Read refresh token from cookie, NOT from body
+            var refreshToken = Request.Cookies["refreshToken"];
+            if (string.IsNullOrEmpty(refreshToken))
+                return StatusCode(401, GeneralResponseDto<object>.Failure(401, "No refresh token found"));
+
+            var response = await _service.RefreshAsync(refreshToken);
+
+            if (response.StatusCode == 200 && response.Data != null)
+            {
+                SetTokenCookies(response.Data.AccessToken, response.Data.RefreshToken);
+                return Ok(new GeneralResponseDto<object>
+                {
+                    StatusCode = 200,
+                    Message = response.Message
+                });
+            }
+
+            return StatusCode(response.StatusCode, new GeneralResponseDto<object>
+            {
+                StatusCode = response.StatusCode,
+                Message = response.Message
+            });
         }
 
+       
+        
+        
         [HttpPost("logout")]
         [Authorize]
-        public async Task<IActionResult> Logout([FromBody] RefreshRequestDto request)
+        public async Task<IActionResult> Logout()
         {
-            var response = await _service.LogoutAsync(request);
-            return StatusCode(response.StatusCode, response);
+            // Read refresh token from cookie
+            var refreshToken = Request.Cookies["refreshToken"];
+            if (string.IsNullOrEmpty(refreshToken))
+                return StatusCode(400, GeneralResponseDto<object>.Failure(400, "No refresh token cookie found"));
+
+            var response = await _service.LogoutAsync(refreshToken);
+
+            // Clear both cookies on logout
+            ClearTokenCookies();
+
+            return StatusCode(response.StatusCode, new GeneralResponseDto<object>
+            {
+                StatusCode = response.StatusCode,
+                Message = response.Message
+            });
         }
+
+
+
 
         [Authorize]
         [HttpGet("me")]
@@ -52,6 +109,8 @@ namespace TravelMS.WebAPI.Controllers.CoreService
 
             return StatusCode(response.StatusCode, response);
         }
+      
+        
         [HttpGet("oauth/google")]
         [AllowAnonymous]
         public IActionResult GoogleLogin()
@@ -59,6 +118,9 @@ namespace TravelMS.WebAPI.Controllers.CoreService
             var url = _oauthService.GetGoogleAuthUrl();
             return Ok(new { redirectUrl = url });
         }
+
+
+
         [HttpGet("oauth/google/callback")]
         [AllowAnonymous]
         public async Task<IActionResult> GoogleCallback([FromQuery] string code)
@@ -67,8 +129,57 @@ namespace TravelMS.WebAPI.Controllers.CoreService
                 return BadRequest(new { message = "Authorization code is missing" });
 
             var result = await _oauthService.GoogleCallbackAsync(code);
-            return StatusCode(result.StatusCode, result);
+
+            if (result.StatusCode == 200 && result.Data != null)
+            {
+                SetTokenCookies(result.Data.AccessToken, result.Data.RefreshToken);
+                return Ok(new GeneralResponseDto<object>
+                {
+                    StatusCode = 200,
+                    Message = result.Message
+                });
+            }
+
+            return StatusCode(result.StatusCode, new GeneralResponseDto<object>
+            {
+                StatusCode = result.StatusCode,
+                Message = result.Message
+            });
         }
+
+
+
+
+
+        private void SetTokenCookies(string accessToken, string refreshToken)
+        {
+            var accessOptions = new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,               // HTTPS only
+                SameSite = SameSiteMode.Strict,
+                Expires = DateTimeOffset.UtcNow.AddMinutes(2)  // match JWT expiry
+            };
+
+            var refreshOptions = new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.Strict,
+                Expires = DateTimeOffset.UtcNow.AddDays(14)     // match refresh token expiry
+                                                                // Optional: Path = "/api/auth/refresh"         // restrict refresh cookie path
+            };
+
+            Response.Cookies.Append("accessToken", accessToken, accessOptions);
+            Response.Cookies.Append("refreshToken", refreshToken, refreshOptions);
+        }
+
+        private void ClearTokenCookies()
+        {
+            Response.Cookies.Delete("accessToken");
+            Response.Cookies.Delete("refreshToken");
+        }
+
     }
 
 }

@@ -1,9 +1,4 @@
-﻿// ================================================================
-//  JwtExtensions.cs
-//  Path: CoreService.WebAPI/Extensions/JwtExtensions.cs
-//  Registers: JWT Bearer Authentication + custom 401/403 responses
-// ================================================================
-
+﻿
 namespace TravelMS.WebAPI.Extensions
 {
     using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -48,7 +43,17 @@ namespace TravelMS.WebAPI.Extensions
                             await context.Response.WriteAsync(
                                 System.Text.Json.JsonSerializer.Serialize(response));
                         },
-
+                        OnMessageReceived = context =>
+                        {
+                            // Read access token from cookie if Authorization header is absent
+                            if (string.IsNullOrEmpty(context.Token))
+                            {
+                                var cookieToken = context.Request.Cookies["accessToken"];
+                                if (!string.IsNullOrEmpty(cookieToken))
+                                    context.Token = cookieToken;
+                            }
+                            return Task.CompletedTask;
+                        },
                         OnForbidden = async context =>
                         {
                             context.Response.StatusCode = 403;

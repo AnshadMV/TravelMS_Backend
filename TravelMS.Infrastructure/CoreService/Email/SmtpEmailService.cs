@@ -18,6 +18,13 @@ namespace TravelMS.Infrastructure.CoreService.Email
 
         public async Task SendAsync(string toEmail, string subject, string htmlBody)
         {
+            if (string.IsNullOrWhiteSpace(toEmail))
+                throw new ArgumentException("Recipient email cannot be null or empty");
+
+            if (string.IsNullOrWhiteSpace(_settings.SenderEmail))
+                throw new InvalidOperationException(
+                    "SMTP SenderEmail is not configured. Check EmailSettings in appsettings.");
+
             var message = new MimeMessage();
             message.From.Add(new MailboxAddress(_settings.SenderName, _settings.SenderEmail));
             message.To.Add(MailboxAddress.Parse(toEmail));
