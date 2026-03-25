@@ -132,7 +132,7 @@ namespace TravelMS.Application.CoreService.Services
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(claims),
-                Expires = DateTime.UtcNow.AddMinutes(90),
+                Expires = DateTime.UtcNow.AddMinutes(2),
                 Issuer = _config["Jwt:Issuer"],              
                 Audience = _config["Jwt:Audience"],
                 SigningCredentials =
@@ -160,10 +160,10 @@ namespace TravelMS.Application.CoreService.Services
                 RefreshToken = refresh.Token
             };
         }
-        public async Task<GeneralResponseDto<AuthResponseDto>> RefreshAsync(RefreshRequestDto request)
+        public async Task<GeneralResponseDto<AuthResponseDto>> RefreshAsync(string refreshToken)
         {
             // Validate & revoke old refresh token
-            var userId = await _refreshRepo.ValidateAndRevokeAsync(request.RefreshToken);
+            var userId = await _refreshRepo.ValidateAndRevokeAsync(refreshToken);
 
             var user = await _userRepo.GetByIdAsync(userId);
 
@@ -179,9 +179,9 @@ namespace TravelMS.Application.CoreService.Services
 
             );
         }
-        public async Task<GeneralResponseDto<string>> LogoutAsync(RefreshRequestDto request)
+        public async Task<GeneralResponseDto<string>> LogoutAsync(string refreshToken)
         {
-            await _refreshRepo.LogoutAsync(request.RefreshToken);
+            await _refreshRepo.LogoutAsync(refreshToken);
 
             return GeneralResponseDto<string>.Success(201,
                 "Logout successful"
